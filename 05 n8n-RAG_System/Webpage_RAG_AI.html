@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RAG Document Ingest & Query</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --radius: 8px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 2rem 1rem;
+    }
+
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    header h1 {
+      font-size: 1.5rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    header p {
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    }
+
+    .card h2 {
+      font-size: 1.1rem;
+      font-weight: 600;
+      margin-bottom: 0.25rem;
+    }
+
+    .endpoint-preview {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.8rem;
+      color: var(--muted);
+      background: var(--bg);
+      padding: 0.35rem 0.6rem;
+      border-radius: 4px;
+      display: inline-block;
+      margin-bottom: 1.25rem;
+      word-break: break-all;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+      margin-bottom: 1rem;
+    }
+
+    label {
+      font-size: 0.875rem;
+      font-weight: 500;
+    }
+
+    input[type="url"],
+    input[type="file"],
+    textarea {
+      width: 100%;
+      padding: 0.6rem 0.75rem;
+      font-size: 0.95rem;
+      font-family: inherit;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--surface);
+      color: var(--text);
+      transition: border-color 0.15s ease;
+    }
+
+    input[type="url"]:focus,
+    textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 90px;
+    }
+
+    button {
+      background-color: var(--primary);
+      color: #ffffff;
+      border: none;
+      border-radius: 6px;
+      padding: 0.65rem 1.25rem;
+      font-size: 0.9rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 0.15s ease;
+    }
+
+    button:hover {
+      background-color: var(--primary-hover);
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .response-box {
+      margin-top: 1rem;
+      padding: 0.85rem;
+      border-radius: 6px;
+      background: #0f172a;
+      color: #f8fafc;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.825rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+      display: none;
+    }
+
+    .response-box.visible {
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>RAG Pipeline Interface</h1>
+      <p>Configure your API base URL, ingest PDF documents, and query your knowledge base.</p>
+    </header>
+
+    <section class="card">
+      <div class="form-group" style="margin-bottom: 0;">
+        <label for="baseUrl">API Base URL</label>
+        <input
+          type="url"
+          id="baseUrl"
+          value="http://localhost:8000"
+          placeholder="https://api.example.com"
+          required
+        />
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>1. Ingest PDF Document</h2>
+      <div class="endpoint-preview" id="ingestActionPreview">POST http://localhost:8000/rag-ingest</div>
+
+      <form id="ingestForm" action="http://localhost:8000/rag-ingest" method="POST" enctype="multipart/form-data">
+        <div class="form-group">
+          <label for="pdfFile">Select PDF File</label>
+          <input type="file" id="pdfFile" name="file" accept="application/pdf,.pdf" required />
+        </div>
+        <button type="submit" id="ingestBtn">Upload &amp; Ingest</button>
+      </form>
+
+      <pre class="response-box" id="ingestResponse"></pre>
+    </section>
+
+    <section class="card">
+      <h2>2. Query Knowledge Base</h2>
+      <div class="endpoint-preview" id="queryActionPreview">POST http://localhost:8000/rag-query</div>
+
+      <form id="queryForm" action="http://localhost:8000/rag-query" method="POST">
+        <div class="form-group">
+          <label for="questionInput">Question</label>
+          <textarea
+            id="questionInput"
+            name="question"
+            placeholder="Ask a question about the ingested PDF..."
+            required
+          ></textarea>
+        </div>
+        <button type="submit" id="queryBtn">Send Query</button>
+      </form>
+
+      <pre class="response-box" id="queryResponse"></pre>
+    </section>
+  </div>
+
+  <script>
+    const baseUrlInput = document.getElementById('baseUrl');
+    const ingestForm = document.getElementById('ingestForm');
+    const queryForm = document.getElementById('queryForm');
+    const ingestActionPreview = document.getElementById('ingestActionPreview');
+    const queryActionPreview = document.getElementById('queryActionPreview');
+
+    function updateFormActions() {
+      const cleanBase = baseUrlInput.value.trim().replace(/\/+$/, '');
+      const ingestUrl = `${cleanBase}/rag-ingest`;
+      const queryUrl = `${cleanBase}/rag-query`;
+
+      ingestForm.action = ingestUrl;
+      queryForm.action = queryUrl;
+
+      ingestActionPreview.textContent = `POST ${ingestUrl}`;
+      queryActionPreview.textContent = `POST ${queryUrl}`;
+    }
+
+    baseUrlInput.addEventListener('input', updateFormActions);
+    updateFormActions();
+
+    async function formatResponse(res) {
+      const text = await res.text();
+      try {
+        return JSON.stringify(JSON.parse(text), null, 2);
+      } catch {
+        return text || `HTTP ${res.status} ${res.statusText}`;
+      }
+    }
+
+    ingestForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('ingestBtn');
+      const output = document.getElementById('ingestResponse');
+
+      btn.disabled = true;
+      btn.textContent = 'Uploading...';
+      output.classList.add('visible');
+      output.textContent = 'Sending PDF to ' + ingestForm.action + '...';
+
+      try {
+        const formData = new FormData(ingestForm);
+        const res = await fetch(ingestForm.action, {
+          method: 'POST',
+          body: formData
+        });
+        const formatted = await formatResponse(res);
+        output.textContent = `Status: ${res.status} ${res.statusText}\n\n${formatted}`;
+      } catch (err) {
+        output.textContent = `Error: ${err.message}`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Upload & Ingest';
+      }
+    });
+
+    queryForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('queryBtn');
+      const output = document.getElementById('queryResponse');
+      const question = document.getElementById('questionInput').value.trim();
+
+      btn.disabled = true;
+      btn.textContent = 'Querying...';
+      output.classList.add('visible');
+      output.textContent = 'Querying ' + queryForm.action + '...';
+
+      try {
+        const res = await fetch(queryForm.action, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ question })
+        });
+        const formatted = await formatResponse(res);
+        output.textContent = `Status: ${res.status} ${res.statusText}\n\n${formatted}`;
+      } catch (err) {
+        output.textContent = `Error: ${err.message}`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Send Query';
+      }
+    });
+  </script>
+</body>
+</html>

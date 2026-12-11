@@ -1,0 +1,440 @@
+{
+  "name": "RAG_Document_AI_Analyzer",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -2064,
+        -80
+      ],
+      "id": "7d786d2e-63e3-460c-90c1-fab95e339ea7",
+      "name": "Embeddings-Gemini-Ingest",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "5wWDLOYEytNcNREG",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        -1552,
+        -240
+      ],
+      "id": "a56ca1b2-7171-47ab-b90d-1716da528488",
+      "name": "Respond - Ingest Done"
+    },
+    {
+      "parameters": {
+        "jsCode": "const docCount = $input.all().length;\nreturn [{\n  json: {\n    status: 'success',\n    chunks_stored: docCount,\n    message: `Successfully ingested and vectorized into ${docCount} chunks.`\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1760,
+        -240
+      ],
+      "id": "035cb2e3-6a96-4652-ae13-d9aecfd314bd",
+      "name": "Code - Ingest Summary"
+    },
+    {
+      "parameters": {
+        "chunkOverlap": 150
+      },
+      "type": "@n8n/n8n-nodes-langchain.textSplitterCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [
+        -2096,
+        256
+      ],
+      "id": "38ea6ac9-3a67-49e3-b4e5-c592eb3075e0",
+      "name": "Text Chunking"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "rag-ingest",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -2560,
+        -240
+      ],
+      "id": "1fdf674f-7b08-44f0-a1f1-f898e6eb6284",
+      "name": "Webhook_rag-ingest",
+      "webhookId": "dddf4362-ef30-4c69-8187-0191611ce508"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.body.question }}",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainRetrievalQa",
+      "typeVersion": 1.7,
+      "position": [
+        -2176,
+        608
+      ],
+      "id": "d7beffea-d0e3-4ebb-827a-f6a31bc3762c",
+      "name": "Question and Answer Chain"
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -2096,
+        1152
+      ],
+      "id": "8697d817-e451-43df-93de-d32df4644893",
+      "name": "Embeddings-Gemini-Retrieval",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "5wWDLOYEytNcNREG",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "topK": 5
+      },
+      "type": "@n8n/n8n-nodes-langchain.retrieverVectorStore",
+      "typeVersion": 1,
+      "position": [
+        -2016,
+        816
+      ],
+      "id": "b5cd0ccc-9853-4acf-bf53-4ee178eafe34",
+      "name": "Vector Store Retriever - Top K"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": "={{ $json.http_status || 200}}"
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        -1824,
+        608
+      ],
+      "id": "4b223474-69e3-4b10-a4b5-c9222854584a",
+      "name": "Respond - Answer"
+    },
+    {
+      "parameters": {
+        "dataType": "binary",
+        "textSplittingMode": "custom",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        -2096,
+        96
+      ],
+      "id": "d61f5f74-e232-4b54-8c1c-04f5faf89c46",
+      "name": "Document Loader"
+    },
+    {
+      "parameters": {
+        "options": {
+          "maxOutputTokens": 1500,
+          "temperature": 0.1
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        -2176,
+        816
+      ],
+      "id": "f9896b21-dae8-4a90-9d17-83a9084e02a0",
+      "name": "Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "5wWDLOYEytNcNREG",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "tableName": {
+          "__rl": true,
+          "value": "rag_documents",
+          "mode": "list",
+          "cachedResultName": "rag_documents"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreSupabase",
+      "typeVersion": 1.3,
+      "position": [
+        -2064,
+        -240
+      ],
+      "id": "7ba51fc3-1cc2-4efe-94ab-e6367a05a71c",
+      "name": "Supabase Insert Vector",
+      "credentials": {
+        "supabaseApi": {
+          "id": "wsQi5CZdd0j6OxmB",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "tableName": {
+          "__rl": true,
+          "value": "rag_documents",
+          "mode": "list",
+          "cachedResultName": "rag_documents"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreSupabase",
+      "typeVersion": 1.4,
+      "position": [
+        -2096,
+        976
+      ],
+      "id": "263bec23-936f-4898-abe8-9872e740d6b6",
+      "name": "Supabase Retrieve Vector",
+      "credentials": {
+        "supabaseApi": {
+          "id": "wsQi5CZdd0j6OxmB",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "rag-query",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -2464,
+        608
+      ],
+      "id": "4cabf992-8554-43eb-8270-2b8e7a5b256f",
+      "name": "Webhook_rag-query",
+      "webhookId": "4e2b4079-5514-4f37-979f-73352c2ef32a"
+    },
+    {
+      "parameters": {
+        "operation": "delete",
+        "tableId": "rag_documents",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "neq",
+              "keyValue": "0"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        -2384,
+        -384
+      ],
+      "id": "983efda2-841f-4ca9-96e3-dfe05620c81f",
+      "name": "Empty Table",
+      "credentials": {
+        "supabaseApi": {
+          "id": "wsQi5CZdd0j6OxmB",
+          "name": "Supabase account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Embeddings-Gemini-Ingest": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Supabase Insert Vector",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - Ingest Summary": {
+      "main": [
+        [
+          {
+            "node": "Respond - Ingest Done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Text Chunking": {
+      "ai_textSplitter": [
+        [
+          {
+            "node": "Document Loader",
+            "type": "ai_textSplitter",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook_rag-ingest": {
+      "main": [
+        [
+          {
+            "node": "Empty Table",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Supabase Insert Vector",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings-Gemini-Retrieval": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Supabase Retrieve Vector",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Question and Answer Chain": {
+      "main": [
+        [
+          {
+            "node": "Respond - Answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Vector Store Retriever - Top K": {
+      "ai_retriever": [
+        [
+          {
+            "node": "Question and Answer Chain",
+            "type": "ai_retriever",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Document Loader": {
+      "ai_document": [
+        [
+          {
+            "node": "Supabase Insert Vector",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Question and Answer Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase Insert Vector": {
+      "main": [
+        [
+          {
+            "node": "Code - Ingest Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase Retrieve Vector": {
+      "ai_vectorStore": [
+        [
+          {
+            "node": "Vector Store Retriever - Top K",
+            "type": "ai_vectorStore",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook_rag-query": {
+      "main": [
+        [
+          {
+            "node": "Question and Answer Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Empty Table": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "7d1bb147-824b-4660-8cd0-088e463fbd5c",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "0bc2851f672db9a02167db8b5d4f2def32576a1a1411ab56037cdf1d396f9fdf"
+  },
+  "nodeGroups": [],
+  "id": "jgnBB2iikqh0zQ8r",
+  "tags": []
+}
